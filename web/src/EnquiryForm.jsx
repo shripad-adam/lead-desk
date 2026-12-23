@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from './api.js';
 
 const empty = { name: '', email: '', phone: '', message: '', team: 'sales' };
@@ -6,12 +6,17 @@ const empty = { name: '', email: '', phone: '', message: '', team: 'sales' };
 export default function EnquiryForm() {
   const [form, setForm] = useState(empty);
   const [submissionId, setSubmissionId] = useState(() => crypto.randomUUID());
+  const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState('');
+  const inFlight = useRef(false);
 
   const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
 
   async function submit(e) {
     e.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSubmitting(true);
     setStatus('Sending...');
     try {
       await api('/leads', { method: 'POST', body: { ...form, submission_id: submissionId } });
@@ -20,6 +25,9 @@ export default function EnquiryForm() {
       setSubmissionId(crypto.randomUUID());
     } catch (err) {
       setStatus(err.message);
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -36,7 +44,9 @@ export default function EnquiryForm() {
           <option value="accounts">Billing question</option>
         </select>
         <textarea placeholder="How can we help?" value={form.message} onChange={update('message')} />
-        <button type="submit">Send</button>
+        <button type="submit" disabled={submitting}>
+          {submitting ? 'Sending...' : 'Send'}
+        </button>
       </form>
       {status && <p>{status}</p>}
     </section>
